@@ -4,8 +4,15 @@ on:
     - cron: '0 12 * * *'   # 8.00 malam waktu Malaysia
     - cron: '0 15 * * *'   # 11.00 malam
   workflow_dispatch:
+    inputs:
+      jalankan:
+        description: 'apk = bina APK, bot = hantar streak'
+        type: choice
+        options: [apk, bot]
+        default: apk
 jobs:
-  run:
+  bot:
+    if: github.event_name == 'schedule' || inputs.jalankan == 'bot'
     runs-on: ubuntu-latest
     steps:
       - name: Cipta fail bot
@@ -143,4 +150,20 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: skrin-ralat, path: bot/err-*.png, if-no-files-found: ignore }
-        
+  apk:
+    if: github.event_name == 'workflow_dispatch' && inputs.jalankan == 'apk'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm install
+      - run: npx cap add android
+      - run: npx cap sync android
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StreakGuard-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
