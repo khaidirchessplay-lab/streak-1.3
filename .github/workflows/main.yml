@@ -57,8 +57,23 @@ jobs:
               await page.goto('https://www.tiktok.com/messages', { waitUntil: 'domcontentloaded', timeout: 45000 });
               await sleep(6000);
               if (/login/i.test(page.url())) throw new Error('SESI_TAMAT');
+              await page.waitForSelector(LIST, { timeout: 15000 }).catch(() => {});
               const n = await page.locator(LIST).count();
-              if (!n) { await page.screenshot({ path: 'err-0.png' }); throw new Error('Senarai chat tidak ditemui'); }
+              if (!n) {
+                await page.screenshot({ path: 'err-0.png' });
+                const d = await page.evaluate(() => {
+                  const u = a => [...new Set(a)].slice(0, 40);
+                  return {
+                    title: document.title,
+                    e2e: u([...document.querySelectorAll('[data-e2e]')].map(e => e.getAttribute('data-e2e'))),
+                    cls: u([...document.querySelectorAll('[class]')].flatMap(e => String(e.className).split(' ')).filter(c => /chat|conver|message|inbox|login|captcha|verify/i.test(c))),
+                    textLen: document.body.innerText.length
+                  };
+                }).catch(() => ({}));
+                console.log('URL:', page.url());
+                console.log('DIAG', JSON.stringify(d));
+                throw new Error('Senarai chat tidak ditemui');
+              }
               const found = [];
               for (let i = 0; i < Math.min(n, 80); i++) {
                 const it = page.locator(LIST).nth(i);
